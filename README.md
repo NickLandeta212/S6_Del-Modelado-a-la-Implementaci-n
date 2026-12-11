@@ -1,5 +1,25 @@
 # Sistema de gestión de clientes (CSV)
 
+[![Pruebas y demo](https://github.com/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n/actions/workflows/ci.yml/badge.svg)](https://github.com/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n/actions/workflows/ci.yml)
+[![Abrir en Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)
+[![Ejecutar en Replit](https://replit.com/badge/github/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)](https://replit.com/github/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)
+
+**Cómo verlo funcionando sin instalar nada:**
+- **Demo automática:** pestaña *Actions* → último "Pruebas y demo" → *Summary* (se ve la salida completa de la consola).
+- **Interactivo:** botón *Open in Codespaces*, abrir la terminal y ejecutar `python main.py`.
+
+## Diagramas UML
+
+**Diagrama de clases (estructural)**
+
+![Diagrama de clases](diagramas/diagrama_clases.png)
+
+**Diagrama de secuencia (comportamental)**
+
+![Diagrama de secuencia](diagramas/diagrama_secuencia.png)
+
+Archivos editables en draw.io: `diagramas/*.drawio`.
+
 Implementación en **Python 3.8+** (solo librería estándar, sin instalar nada) del diseño
 representado en `diagramas/` (diagrama de clases y diagrama de secuencia).
 
@@ -46,5 +66,5 @@ clientes.csv               datos
 sistema_clientes/          cliente, errores, resultado_carga, validador_cliente,
                            cargador_csv, gestor_clientes, menu_consola
 tests/test_sistema.py      12 pruebas automáticas
-diagramas/                 .drawio (editables) y PDF
+diagramas/                 .drawio (editables), PNG y PDF
 ```

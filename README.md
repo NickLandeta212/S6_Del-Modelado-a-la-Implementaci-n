@@ -14,21 +14,6 @@ Misma lógica que la versión de consola, con interfaz para celular y computador
 - **Demo de consola automática:** pestaña *Actions* → último "Pruebas y demo" → *Summary*.
 - **Consola interactiva:** botón *Open in Codespaces*, abrir la terminal y ejecutar `python main.py`.
 
-## Diagramas UML
-
-**Diagrama de clases (estructural)**
-
-![Diagrama de clases](diagramas/diagrama_clases.png)
-
-**Diagrama de secuencia (comportamental)**
-
-![Diagrama de secuencia](diagramas/diagrama_secuencia.png)
-
-Archivos editables en draw.io: `diagramas/*.drawio`.
-
-Implementación en **Python 3.8+** (solo librería estándar, sin instalar nada) del diseño
-representado en `diagramas/` (diagrama de clases y diagrama de secuencia).
-
 ## Ejecutar
 
 ```bash
@@ -72,6 +57,5 @@ clientes.csv               datos
 sistema_clientes/          cliente, errores, resultado_carga, validador_cliente,
                            cargador_csv, gestor_clientes, menu_consola
 tests/test_sistema.py      12 pruebas automáticas
-diagramas/                 .drawio (editables), PNG y PDF
 docs/                      interfaz web (GitHub Pages): index.html + clientes.csv
 ```

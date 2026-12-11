@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestión de clientes · Del modelado a la implementación</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Carga un CSV de clientes, valida los registros y consulta por ID, ciudad o edad. Todo se procesa en tu navegador.">
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0;
+    --brand: #1d4ed8; --brand-ink: #ffffff; --brand-soft: #dbeafe;
+    --ok: #166534; --ok-soft: #dcfce7; --bad: #991b1b; --bad-soft: #fee2e2; --warn-soft: #fef9c3;
+    --radius: 14px; --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --card: #111a2e; --ink: #e5edf9; --muted: #9fb0c9; --line: #223152;
+      --brand: #60a5fa; --brand-ink: #08111f; --brand-soft: #172a4d;
+      --ok: #86efac; --ok-soft: #12341f; --bad: #fca5a5; --bad-soft: #3b1518; --warn-soft: #3a3412;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { padding: 8px 0 18px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; line-height: 1.2; }
+  header p { margin: 0; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 14px; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+  .step { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--brand);
+    color: var(--brand-ink); font-size: .85rem; display: grid; place-items: center; font-weight: 700; }
+  .card.locked { opacity: .55; }
+  .card.locked .step { background: var(--muted); }
+
+  button, input, select { font: inherit; color: inherit; }
+  .btn { appearance: none; border: 1px solid transparent; background: var(--brand); color: var(--brand-ink);
+    border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; min-height: 44px; }
+  .btn.secondary { background: transparent; color: var(--brand); border-color: var(--brand); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, .seg button:focus-visible,
+  .chip:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .row > .grow { flex: 1 1 200px; }
+  input[type=text], input[type=number], input[type=search] { width: 100%; min-height: 44px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  label.field { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: .92rem; margin: 8px 0 0; }
+
+  .file { position: relative; display: block; border: 2px dashed var(--line); border-radius: 12px;
+    padding: 22px 16px; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+  .file:hover, .file.drag { background: var(--brand-soft); border-color: var(--brand); }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .file strong { display: block; }
+  .file span { color: var(--muted); font-size: .92rem; }
+  .or { text-align: center; color: var(--muted); margin: 10px 0; font-size: .9rem; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+  .stat { border-radius: 12px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); }
+  .stat b { display: block; font-size: 1.5rem; line-height: 1.1; }
+  .stat small { color: var(--muted); }
+  .stat.ok { background: var(--ok-soft); border-color: transparent; } .stat.ok b { color: var(--ok); }
+  .stat.bad { background: var(--bad-soft); border-color: transparent; } .stat.bad b { color: var(--bad); }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; }
+  .seg button { appearance: none; border: 0; background: transparent; padding: 10px 6px; border-radius: 9px;
+    font-weight: 600; cursor: pointer; min-height: 44px; color: var(--muted); }
+  .seg button[aria-selected=true] { background: var(--card); color: var(--brand); box-shadow: 0 1px 3px rgba(15,23,42,.18); }
+  .seg button:disabled { cursor: not-allowed; opacity: .6; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { appearance: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+    padding: 6px 12px; cursor: pointer; min-height: 36px; }
+  .chip small { color: var(--muted); margin-left: 4px; }
+  .chip[aria-pressed=true] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  .chip[aria-pressed=true] small { color: inherit; opacity: .85; }
+
+  .msg { border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; }
+  .msg.info { background: var(--brand-soft); } .msg.warn { background: var(--warn-soft); } .msg.err { background: var(--bad-soft); color: var(--bad); }
+  .result-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .result-head h3 { margin: 0; font-size: 1rem; }
+  .count { color: var(--muted); }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--bg); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: .85rem ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+  .more { margin-top: 12px; text-align: center; }
+  details summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 44px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "▾"; color: var(--muted); }
+  details[open] summary::after { content: "▴"; }
+  .badge { display: inline-block; border-radius: 999px; padding: 2px 10px; background: var(--bad-soft); color: var(--bad); font-size: .85rem; font-weight: 700; margin-left: 8px; }
+  footer { color: var(--muted); font-size: .88rem; text-align: center; margin-top: 24px; }
+  footer a { color: var(--brand); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 600px) {
+    .card { padding: 16px; }
+    table.stack thead { display: none; }
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+    table.stack tr { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    table.stack tr:last-child { border-bottom: 0; }
+    table.stack td { border: 0; padding: 2px 0; text-align: left !important; }
+    table.stack td::before { content: attr(data-l) ": "; color: var(--muted); font-weight: 600; }
+    table.stack td.nombre { font-weight: 700; font-size: 1.02rem; }
+    table.stack td.nombre::before { content: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Gestión de clientes</h1>
+    <p>Carga un CSV, ignora los registros inválidos y consulta por ID, ciudad o edad.</p>
+  </header>
+
+  <!-- 1. CARGA (RF1) -->
+  <section class="card" aria-labelledby="h-carga">
+    <h2 id="h-carga"><span class="step">1</span> Cargar archivo</h2>
+    <label class="file" id="drop">
+      <input type="file" id="archivo" accept=".csv,text/csv,text/plain">
+      <strong>Toca para elegir <code>clientes.csv</code></strong>
+      <span>o arrástralo hasta aquí</span>
+    </label>
+    <p class="or">o</p>
+    <button class="btn secondary" id="btn-ejemplo" type="button" style="width:100%">Usar el clientes.csv de ejemplo</button>
+    <p class="hint" id="estado-carga" role="status" aria-live="polite">No se ha cargado ningún archivo.</p>
+    <div class="stats" id="stats" hidden></div>
+  </section>
+
+  <!-- 2. CONSULTAS (RF2, RF3, RF4) -->
+  <section class="card locked" id="card-consulta" aria-labelledby="h-consulta">
+    <h2 id="h-consulta"><span class="step">2</span> Consultar clientes</h2>
+    <div class="seg" role="tablist" aria-label="Tipo de consulta">
+      <button role="tab" id="tab-id" aria-selected="true" aria-controls="panel-id" disabled>Por ID</button>
+      <button role="tab" id="tab-ciudad" aria-selected="false" aria-controls="panel-ciudad" disabled>Por ciudad</button>
+      <button role="tab" id="tab-edad" aria-selected="false" aria-controls="panel-edad" disabled>Por edad</button>
+    </div>
+
+    <div id="panel-id" role="tabpanel" aria-labelledby="tab-id">
+      <form id="form-id" class="row" novalidate>
+        <div class="grow">
+          <label class="field" for="in-id">ID del cliente</label>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" id="in-id" placeholder="Ej. 1001" autocomplete="off" disabled>
+        </div>
+        <div style="align-self:flex-end"><button class="btn" type="submit" id="btn-id" disabled>Buscar</button></div>
+      </form>
+    </div>
+
+    <div id="panel-ciudad" role="tabpanel" aria-labelledby="tab-ciudad" hidden>
+      <form id="form-ciudad" class="row" novalidate>
+        <div class="grow">
+          <label class="field" for="in-ciudad">Ciudad</label>
+          <input type="search" id="in-ciudad" placeholder="Ej. Quito (sin importar tildes ni mayúsculas)" autocomplete="off" list="lista-ciudades" disabled>
+          <datalist id="lista-ciudades"></datalist>
+        </div>
+        <div style="align-self:flex-end"><button class="btn" type="submit" id="btn-ciudad" disabled>Filtrar</button></div>
+      </form>
+      <div class="chips" id="chips" aria-label="Ciudades disponibles"></div>
+    </div>
+
+    <div id="panel-edad" role="tabpanel" aria-labelledby="tab-edad" hidden>
+      <div class="row">
+        <button class="btn" type="button" id="btn-edad-asc">Menor a mayor ↑</button>
+        <button class="btn secondary" type="button" id="btn-edad-desc">Mayor a menor ↓</button>
+      </div>
+      <p class="hint">Si hay empate en la edad, se ordena por ID.</p>
+    </div>
+  </section>
+
+  <!-- 3. RESULTADOS -->
+  <section class="card" aria-labelledby="h-res">
+    <h2 id="h-res"><span class="step">3</span> Resultados</h2>
+    <div id="res-msg" role="status" aria-live="polite"></div>
+    <div id="res" hidden>
+      <div class="result-head"><h3 id="res-titulo"></h3><span class="count" id="res-count"></span></div>
+      <div class="tablewrap">
+        <table class="stack">
+          <thead><tr><th class="num">ID</th><th>Nombre</th><th>Email</th><th>Ciudad</th><th class="num">Edad</th></tr></thead>
+          <tbody id="res-body"></tbody>
+        </table>
+      </div>
+      <div class="more"><button class="btn secondary" id="btn-mas" type="button" hidden>Mostrar más</button></div>
+    </div>
+    <p class="hint" id="res-vacio">Carga un archivo y elige una consulta para ver los clientes.</p>
+  </section>
+
+  <!-- INVÁLIDOS -->
+  <section class="card" id="card-inv" hidden>
+    <details>
+      <summary><span>Registros inválidos ignorados <span class="badge" id="inv-badge">0</span></span></summary>
+      <p class="hint">Estas líneas no se cargaron. La carga continuó con el resto del archivo.</p>
+      <div class="tablewrap" style="margin-top:10px">
+        <table class="stack">
+          <thead><tr><th class="num">Línea</th><th>Motivo</th><th>Contenido</th></tr></thead>
+          <tbody id="inv-body"></tbody>
+        </table>
+      </div>
+      <div class="more"><button class="btn secondary" id="btn-mas-inv" type="button" hidden>Mostrar más</button></div>
+    </details>
+  </section>
+
+  <footer>
+    Todo se procesa en tu navegador; no se guarda ni se envía nada.<br>
+    Mismo diseño que el diagrama de clases: <code>CargadorCSV</code> · <code>ValidadorCliente</code> · <code>GestorClientes</code>.<br>
+    <a href="https://github.com/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n">Código fuente y diagramas en GitHub</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Modelo (equivale a las clases del diagrama) ===== */
+
+class ErrorValidacion extends Error {
+  constructor(motivos) { super(motivos.join("; ")); this.motivos = motivos; }
+}
+
+class ValidadorCliente {
+  static NUM_CAMPOS = 5;
+  static EMAIL = /^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/;
+  validar(campos) {
+    campos = campos.map(c => c.trim());
+    if (campos.length < 5)
+      throw new ErrorValidacion([`Línea incompleta (${campos.length} campos, se esperaban 5)`]);
+    const [idTxt, nombre, email, ciudad, edadTxt] = campos;
+    const sobrantes = campos.slice(5).filter(c => c);
+    if (!(nombre || email || ciudad || edadTxt))
+      throw new ErrorValidacion(["Línea incompleta (solo trae el ID)"]);
+    const motivos = [];
+    if (sobrantes.length) motivos.push(`Campo extra inesperado ('${sobrantes[0]}')`);
+    if (!/^[0-9]+$/.test(idTxt) || Number(idTxt) <= 0) motivos.push(`ID inválido ('${idTxt}')`);
+    if (!nombre) motivos.push("Nombre vacío");
+    if (!email) motivos.push("Email vacío");
+    else if (!ValidadorCliente.EMAIL.test(email)) motivos.push(`Email con formato inválido ('${email}')`);
+    if (!ciudad) motivos.push("Ciudad vacía");
+    let edad = 0;
+    if (!/^[0-9]+$/.test(edadTxt)) motivos.push(`Edad no numérica ('${edadTxt}')`);
+    else { edad = Number(edadTxt); if (edad < 0 || edad > 120) motivos.push(`Edad fuera de rango (${edad})`); }
+    if (motivos.length) throw new ErrorValidacion(motivos);
+    return Object.freeze({ id: Number(idTxt), nombre: nombre.split(/\s+/).join(" "), email,
+      ciudad: ValidadorCliente.normalizarCiudad(ciudad), edad });
+  }
+  static normalizarCiudad(c) {
+    return c.split(/\s+/).filter(Boolean).map(p => p[0].toUpperCase() + p.slice(1).toLowerCase()).join(" ");
+  }
+}
+
+const clave = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+
+class GestorClientes {
+  constructor() { this.porId = new Map(); this.porCiudad = new Map(); this.cacheEdad = null; }
+  agregar(c) {
+    if (this.porId.has(c.id)) throw new ErrorValidacion([`ID duplicado (${c.id})`]);
+    this.porId.set(c.id, c);
+    const k = clave(c.ciudad);
+    if (!this.porCiudad.has(k)) this.porCiudad.set(k, []);
+    this.porCiudad.get(k).push(c);
+    this.cacheEdad = null;
+  }
+  buscarPorId(id) { return this.porId.get(id) || null; }
+  listarPorCiudad(ciudad) { return (this.porCiudad.get(clave(ciudad)) || []).slice(); }
+  listarPorEdad() {
+    if (!this.cacheEdad) this.cacheEdad = [...this.porId.values()].sort((a, b) => a.edad - b.edad || a.id - b.id);
+    return this.cacheEdad.slice();
+  }
+  ciudades() {
+    return [...this.porCiudad.values()].map(l => ({ nombre: l[0].ciudad, total: l.length }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }
+  total() { return this.porId.size; }
+}
+
+/* Lector de una sola línea CSV (comillas dobles y "" como escape). */
+function campos(linea) {
+  const out = []; let cur = "", q = false;
+  for (let i = 0; i < linea.length; i++) {
+    const ch = linea[i];
+    if (q) {
+      if (ch === '"') { if (linea[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    } else if (ch === '"' && cur === "") q = true;
+    else if (ch === ",") { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+class CargadorCSV {
+  constructor(validador = new ValidadorCliente()) { this.validador = validador; }
+  cargar(texto, gestor) {
+    const r = { lineas: 0, validos: 0, errores: [] };
+    if (texto.charCodeAt(0) === 0xFEFF) texto = texto.slice(1);
+    const lineas = texto.split(/\r\n|\n|\r/);
+    lineas.forEach((linea, i) => {
+      const numero = i + 1;
+      if (!linea.trim()) return;
+      const cs = campos(linea);
+      if (numero === 1 && cs[0].trim().toLowerCase() === "id") return; // encabezado
+      r.lineas++;
+      try { gestor.agregar(this.validador.validar(cs)); r.validos++; }
+      catch (e) {
+        if (!(e instanceof ErrorValidacion)) throw e;
+        r.errores.push({ numero, contenido: linea, motivo: e.motivos.join("; "), id: cs[0].trim() });
+      }
+    });
+    return r;
+  }
+}
+
+/* ===== Interfaz ===== */
+const $ = id => document.getElementById(id);
+const PAGINA = 40;
+let gestor = null, resumen = null, vista = { lista: [], titulo: "", mostrados: 0 };
+let invMostrados = 0;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function procesar(texto, nombre) {
+  const g = new GestorClientes();
+  const t0 = performance.now();
+  const r = new CargadorCSV().cargar(texto, g);
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  if (r.validos === 0) {
+    $("estado-carga").textContent = `“${nombre}” no tiene registros válidos. Revisa que tenga las columnas id, nombre, email, ciudad y edad.`;
+    return;
+  }
+  gestor = g; resumen = r;
+  $("estado-carga").textContent = `Archivo “${nombre}” cargado en ${ms} ms. Los registros inválidos se ignoraron.`;
+  const ciudades = g.ciudades();
+  $("stats").hidden = false;
+  $("stats").innerHTML =
+    `<div class="stat"><b>${r.lineas}</b><small>líneas leídas</small></div>` +
+    `<div class="stat ok"><b>${r.validos}</b><small>válidos</small></div>` +
+    `<div class="stat bad"><b>${r.errores.length}</b><small>inválidos</small></div>` +
+    `<div class="stat"><b>${ciudades.length}</b><small>ciudades</small></div>`;
+  $("lista-ciudades").innerHTML = ciudades.map(c => `<option value="${esc(c.nombre)}">`).join("");
+  $("chips").innerHTML = ciudades.map(c =>
+    `<button type="button" class="chip" aria-pressed="false" data-c="${esc(c.nombre)}">${esc(c.nombre)}<small>${c.total}</small></button>`).join("");
+  desbloquear();
+  pintarInvalidos();
+  limpiarResultados("Elige una consulta: por ID, por ciudad o por edad.");
+}
+
+function desbloquear() {
+  $("card-consulta").classList.remove("locked");
+  ["tab-id", "tab-ciudad", "tab-edad", "in-id", "btn-id", "in-ciudad", "btn-ciudad"].forEach(i => $(i).disabled = false);
+}
+
+function pintarInvalidos() {
+  $("card-inv").hidden = resumen.errores.length === 0;
+  $("inv-badge").textContent = resumen.errores.length;
+  $("inv-body").innerHTML = ""; invMostrados = 0;
+  masInvalidos();
+}
+function masInvalidos() {
+  const lote = resumen.errores.slice(invMostrados, invMostrados + PAGINA);
+  $("inv-body").insertAdjacentHTML("beforeend", lote.map(e =>
+    `<tr><td class="num" data-l="Línea">${e.numero}</td><td data-l="Motivo">${esc(e.motivo)}</td><td data-l="Contenido"><code>${esc(e.contenido)}</code></td></tr>`).join(""));
+  invMostrados += lote.length;
+  $("btn-mas-inv").hidden = invMostrados >= resumen.errores.length;
+}
+
+/* Resultados */
+function limpiarResultados(texto) {
+  $("res").hidden = true; $("res-msg").innerHTML = "";
+  $("res-vacio").hidden = false; $("res-vacio").textContent = texto;
+}
+function mensaje(tipo, html) {
+  $("res").hidden = true; $("res-vacio").hidden = true;
+  $("res-msg").innerHTML = `<p class="msg ${tipo}">${html}</p>`;
+}
+function mostrar(titulo, lista) {
+  vista = { lista, titulo, mostrados: 0 };
+  $("res-msg").innerHTML = ""; $("res-vacio").hidden = true; $("res").hidden = false;
+  $("res-titulo").textContent = titulo;
+  $("res-body").innerHTML = "";
+  masResultados();
+  $("res").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function masResultados() {
+  const lote = vista.lista.slice(vista.mostrados, vista.mostrados + PAGINA);
+  $("res-body").insertAdjacentHTML("beforeend", lote.map(c =>
+    `<tr><td class="num" data-l="ID">${c.id}</td><td class="nombre" data-l="Nombre">${esc(c.nombre)}</td><td data-l="Email">${esc(c.email)}</td><td data-l="Ciudad">${esc(c.ciudad)}</td><td class="num" data-l="Edad">${c.edad} años</td></tr>`).join(""));
+  vista.mostrados += lote.length;
+  $("res-count").textContent = `Mostrando ${vista.mostrados} de ${vista.lista.length}`;
+  $("btn-mas").hidden = vista.mostrados >= vista.lista.length;
+}
+
+/* RF2 */
+$("form-id").addEventListener("submit", e => {
+  e.preventDefault();
+  const txt = $("in-id").value.trim();
+  if (!/^[0-9]+$/.test(txt)) return mensaje("warn", "Escribe un ID numérico, por ejemplo <b>1001</b>.");
+  const id = Number(txt), c = gestor.buscarPorId(id);
+  if (c) return mostrar(`Cliente con ID ${id}`, [c]);
+  const inv = resumen.errores.find(x => x.id === txt);
+  mensaje("warn", `No existe un cliente válido con ID <b>${esc(txt)}</b>.` +
+    (inv ? ` Aparece en la línea ${inv.numero}, pero se ignoró: ${esc(inv.motivo)}.` : ""));
+});
+
+/* RF3 */
+function porCiudad(nombre) {
+  const q = nombre.trim();
+  if (!q) return mensaje("warn", "Escribe o elige una ciudad.");
+  const lista = gestor.listarPorCiudad(q);
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(clave(b.dataset.c) === clave(q))));
+  if (!lista.length) return mensaje("warn", `No hay clientes en <b>${esc(q)}</b>. Prueba con una de las ciudades sugeridas.`);
+  mostrar(`Clientes de ${lista[0].ciudad}`, lista);
+}
+$("form-ciudad").addEventListener("submit", e => { e.preventDefault(); porCiudad($("in-ciudad").value); });
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  $("in-ciudad").value = b.dataset.c; porCiudad(b.dataset.c);
+});
+
+/* RF4 */
+$("btn-edad-asc").addEventListener("click", () => mostrar("Todos los clientes, de menor a mayor edad", gestor.listarPorEdad()));
+$("btn-edad-desc").addEventListener("click", () => mostrar("Todos los clientes, de mayor a menor edad", gestor.listarPorEdad().reverse()));
+
+$("btn-mas").addEventListener("click", masResultados);
+$("btn-mas-inv").addEventListener("click", masInvalidos);
+
+/* Pestañas */
+const tabs = ["id", "ciudad", "edad"];
+function irA(nombre) {
+  tabs.forEach(t => {
+    $("tab-" + t).setAttribute("aria-selected", String(t === nombre));
+    $("panel-" + t).hidden = t !== nombre;
+  });
+}
+tabs.forEach(t => $("tab-" + t).addEventListener("click", () => irA(t)));
+
+/* Carga de archivo */
+async function leer(file) {
+  if (!file) return;
+  try { procesar(await file.text(), file.name); }
+  catch (err) { $("estado-carga").textContent = "No se pudo leer el archivo: " + err.message; }
+}
+$("archivo").addEventListener("change", e => leer(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drag"); }));
+drop.addEventListener("drop", e => leer(e.dataTransfer.files[0]));
+$("btn-ejemplo").addEventListener("click", async () => {
+  $("estado-carga").textContent = "Cargando clientes.csv de ejemplo…";
+  try {
+    const r = await fetch("clientes.csv"); if (!r.ok) throw new Error("HTTP " + r.status);
+    procesar(await r.text(), "clientes.csv (ejemplo)");
+  } catch (err) { $("estado-carga").textContent = "No se pudo cargar el ejemplo: " + err.message; }
+});
+</script>
+</body>
+</html>

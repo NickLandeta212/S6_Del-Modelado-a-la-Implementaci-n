@@ -4,9 +4,15 @@
 [![Abrir en Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)
 [![Ejecutar en Replit](https://replit.com/badge/github/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)](https://replit.com/github/NickLandeta212/S6_Del-Modelado-a-la-Implementaci-n)
 
-**Cómo verlo funcionando sin instalar nada:**
-- **Demo automática:** pestaña *Actions* → último "Pruebas y demo" → *Summary* (se ve la salida completa de la consola).
-- **Interactivo:** botón *Open in Codespaces*, abrir la terminal y ejecutar `python main.py`.
+## Demo web (interfaz gráfica)
+
+**https://nicklandeta212.github.io/S6_Del-Modelado-a-la-Implementaci-n/**
+
+Misma lógica que la versión de consola, con interfaz para celular y computador: cargar el CSV (o usar el de ejemplo), ver cuántos registros fueron válidos o inválidos, buscar por ID, filtrar por ciudad y ordenar por edad. Todo se ejecuta en el navegador; no se guarda nada. Código en `docs/index.html`.
+
+**Otras formas de verlo funcionando:**
+- **Demo de consola automática:** pestaña *Actions* → último "Pruebas y demo" → *Summary*.
+- **Consola interactiva:** botón *Open in Codespaces*, abrir la terminal y ejecutar `python main.py`.
 
 ## Diagramas UML
 
@@ -67,4 +73,5 @@ sistema_clientes/          cliente, errores, resultado_carga, validador_cliente,
                            cargador_csv, gestor_clientes, menu_consola
 tests/test_sistema.py      12 pruebas automáticas
 diagramas/                 .drawio (editables), PNG y PDF
+docs/                      interfaz web (GitHub Pages): index.html + clientes.csv
 ```
